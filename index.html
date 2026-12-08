@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 24px; background: #F4F6F9; color: #1B2430; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #E2E6EC; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    .ok { color: #1E6B45; font-weight: bold; }
+    .ng { color: #A12A2A; font-weight: bold; }
+    pre { white-space: pre-wrap; font-size: 12px; background: #F4F6F9; padding: 8px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>勤怠・休暇申請（試作）</h1>
+    <div id="status">LINE WORKS に確認しています…</div>
+    <pre id="detail"></pre>
+  </div>
+  <script>
+    var WOFF_ID = 'Yf5U3UHv2p5h07TkFTrMzg';
+    function show(cls, text, detail) {
+      var s = document.getElementById('status');
+      s.className = cls; s.textContent = text;
+      document.getElementById('detail').textContent = detail || '';
+    }
+    window.addEventListener('load', function () {
+      if (typeof woff === 'undefined') {
+        show('ng', 'WOFF の部品が読み込めませんでした', '');
+        return;
+      }
+      woff.init({ woffId: WOFF_ID })
+        .then(function () { return woff.getProfile(); })
+        .then(function (p) {
+          show('ok', p.displayName + ' さんとして開きました（成功）',
+            'LINE WORKSの中で開いているか: ' + (woff.isInClient() ? 'はい' : 'いいえ'));
+        })
+        .catch(function (err) {
+          show('ng', 'うまく開けませんでした', String(err && (err.code || '') + ' ' + (err.message || err)));
+        });
+    });
+  </script>
+</body>
+</html>
