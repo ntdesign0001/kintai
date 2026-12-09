@@ -84,7 +84,10 @@
   .wcol div.sat { color:var(--brand); }
   .wcol div.on { font-weight:700; color:var(--brand); }
   .wcol div.on.sun { color:#d93025; }
-  .hapt { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+  .wcol div.bump { animation:bump .14s ease-out; }
+  @keyframes bump { 0% { transform:scale(1.18); } 100% { transform:scale(1); } }
+  .wheels.tick::before { animation:band .14s ease-out; }
+  @keyframes band { 0% { background:#c9daf2; } 100% { background:var(--brand-weak); } }
   .wcol .pad { scroll-snap-align:none; }
   .hidden { display:none !important; }
 </style>
@@ -156,14 +159,13 @@
   <div class="wheelsheet">
     <div class="wheelbar"><button id="wCancel">やめる</button><span id="wTitle"></span><button class="done" id="wDone">決定</button></div>
     <div class="wheels" id="wCols"></div>
-    <label class="hapt" id="haptLabel"><input type="checkbox" switch id="haptSw"></label>
   </div>
 </div>
 
 <script>
 // ===== 設定 =====
 var WOFF_ID = 'Yf5U3UHv2p5h07TkFTrMzg';
-var API_URL = 'ここにGASのウェブアプリURL';   // 例 https://script.google.com/macros/s/xxxx/exec
+var API_URL = 'https://script.google.com/macros/s/AKfycbyjL72Lhw1hBNAKsiDVBM1MEKCXsPjvYKZh9KmiK7NPcH3u5yVJLIjYM16_4_pCpgeOgQ/exec';   // 例 https://script.google.com/macros/s/xxxx/exec
 // API_URL がまだ入っていないあいだは見本データで動く（申請はどこにも届かない）
 var DEMO = /[?&]demo=1/.test(location.search) || !/^https:/.test(API_URL);
 
@@ -411,9 +413,14 @@ function makeCol(cls, items, selIndex) {
     var i = Math.max(0, Math.min(items.length - 1, Math.round(col.scrollTop / 40)));
     if (i === col._last) return;
     if (col._last >= 0 && col.children[col._last + 2]) col.children[col._last + 2].classList.remove('on');
-    col.children[i + 2].classList.add('on');
+    var el = col.children[i + 2];
+    el.classList.add('on');
     col._last = i;
-    if (!silent) tick();
+    if (!silent) {
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      var box = $('wCols'); box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick');
+      tick();
+    }
   };
   col.addEventListener('scroll', function () { mark(false); }, { passive: true });
   setTimeout(function () { col.scrollTop = selIndex * 40; mark(true); }, 0);
@@ -424,12 +431,11 @@ function makeCol(cls, items, selIndex) {
   return col;
 }
 
-// 1目盛り動くたびに「カチッ」と震わせる（Android：振動／iPhone：iOS18以降の触覚フィードバック）
+// 1目盛り動くたびに：見た目で「カチッ」（文字が跳ねる・帯が光る）。Androidは軽く振動も（iPhoneはウェブから震わせられない）
 var _tickAt = 0;
 function tick() {
   var now = Date.now(); if (now - _tickAt < 35) return; _tickAt = now;
-  if (navigator.vibrate) { try { navigator.vibrate(6); return; } catch (e) {} }
-  var l = document.getElementById('haptLabel'); if (l) l.click();
+  if (navigator.vibrate) { try { navigator.vibrate(6); } catch (e) {} }
 }
 function colValue(col) { var i = Math.round(col.scrollTop / 40); i = Math.max(0, Math.min(col._items.length - 1, i)); return col._items[i].v; }
 
