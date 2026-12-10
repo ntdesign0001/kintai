@@ -85,11 +85,8 @@
   .wcol div { height:40px; line-height:40px; text-align:center; font-size:22px; scroll-snap-align:center; color:var(--ink); position:relative; white-space:nowrap; }
   .wcol div.sun { color:#d93025; }
   .wcol div.sat { color:var(--brand); }
-  .wcol div.on { font-weight:700; color:var(--brand); }
+  .wcol div.on { color:var(--brand); }   /* 太さは変えない（太さが変わると文字幅が変わり揺れて見える） */
   .wcol div.on.sun { color:#d93025; }
-  .wcol div.bump { animation:bump .14s ease-out; }
-  @keyframes bump { 0% { transform:scale(1.18); } 100% { transform:scale(1); } }
-  .wheels.tick::before { animation:band .14s ease-out; }
   @keyframes band { 0% { background:#c9daf2; } 100% { background:var(--brand-weak); } }
   .wcol .pad { scroll-snap-align:none; }
   .hidden { display:none !important; }
@@ -423,8 +420,6 @@ function makeCol(cls, items, selIndex) {
     el.classList.add('on');
     col._last = i;
     if (!silent) {
-      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
-      var box = $('wCols'); box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick');
       tick();
     }
   };
