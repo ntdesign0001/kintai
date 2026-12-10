@@ -58,6 +58,21 @@
   .b-cancel { background:#eceff3; color:var(--sub); }
   .linkbtn { border:1px solid var(--line); background:#fff; color:var(--ng); border-radius:8px; padding:6px 10px; font-size:13px; margin-top:6px; }
   .center { text-align:center; color:var(--sub); padding:40px 10px; }
+  /* 管理タブ */
+  .adm-h { display:flex; justify-content:space-between; align-items:center; }
+  .adm-h h2 { margin:0; }
+  .cnt { background:var(--warn-bg); color:var(--warn); border-radius:999px; padding:1px 8px; font-size:12px; margin-left:6px; }
+  .okbtn { border:0; background:var(--brand); color:#fff; border-radius:8px; padding:7px 14px; font-size:14px; margin:6px 6px 0 0; }
+  .ngbtn { border:1px solid var(--line); background:#fff; color:var(--ng); border-radius:8px; padding:6px 12px; font-size:14px; margin-top:6px; }
+  table.leave { width:100%; border-collapse:collapse; font-size:14px; }
+  table.leave th { text-align:left; font-weight:600; color:var(--sub); font-size:12px; padding:4px 4px 6px; border-bottom:1px solid var(--line); }
+  table.leave td { padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.leave td.n { text-align:right; white-space:nowrap; }
+  table.leave tr:last-child td { border-bottom:0; }
+  .flag { color:var(--ng); font-size:12px; }
+  .sub { color:var(--sub); font-size:12px; }
+  .monthnav { display:flex; align-items:center; gap:8px; }
+  .monthnav button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:4px 10px; font-size:14px; }
   .confirm { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:flex-end; z-index:20; }
   .confirm.show { display:flex; }
   .sheet { background:#fff; width:100%; border-radius:16px 16px 0 0; padding:18px 16px calc(16px + env(safe-area-inset-bottom)); max-height:85vh; overflow:auto; }
@@ -102,7 +117,7 @@
     <div><small>時間単位の残り</small><strong id="hourly">-</strong><em>時間</em></div>
   </div>
   <div class="hint" id="asof"></div>
-  <nav><button id="tabNew" class="on">申請する</button><button id="tabList">自分の申請</button></nav>
+  <nav><button id="tabNew" class="on">申請する</button><button id="tabList">自分の申請</button><button id="tabAdmin" class="hidden">管理</button></nav>
 </header>
 
 <main>
@@ -142,6 +157,10 @@
 
   <section id="pageList" class="hidden">
     <div class="card" id="history"></div>
+  </section>
+
+  <section id="pageAdmin" class="hidden">
+    <div id="adminBox"><div class="center">読み込み中…</div></div>
   </section>
 </main>
 </div>
@@ -221,10 +240,19 @@ window.addEventListener('load', function () {
 function start() {
   api('me').then(function (res) {
     if (!res.ok) return fatal(res.error);
-    me = res.me; $('loading').classList.add('hidden'); $('pageNew').classList.remove('hidden');
+    me = res.me; $('loading').classList.add('hidden');
     if (DEMO) $('demoNote').classList.remove('hidden');
-    renderMe(); renderTypes();
-    if (/[?&]tab=list/.test(location.search)) $('tabList').onclick();   // Botの「自分の申請を見る」から来たとき
+    if (me.isManager) $('tabAdmin').classList.remove('hidden');
+    if (me.canApply === false) {
+      // 役員：申請はしない。管理タブだけ
+      ['tabNew', 'tabList'].forEach(function (id) { $(id).classList.add('hidden'); });
+      document.querySelector('.stock').classList.add('hidden'); $('asof').classList.add('hidden');
+      $('name').textContent = me.name + ' さん'; $('dept').textContent = '監理者';
+      return setTab('admin');
+    }
+    renderMe(); renderTypes(); setTab('new');
+    if (/[?&]tab=list/.test(location.search)) setTab('list');        // Botの「自分の申請を見る」から来たとき
+    if (/[?&]tab=admin/.test(location.search) && me.isManager) setTab('admin');
   }).catch(function (e) { fatal('つながりませんでした。少し待って開き直してください。\n' + e); });
 }
 
@@ -355,7 +383,7 @@ $('back').onclick = function () { $('confirm').classList.remove('show'); };
 function resetForm() { ['from', 'to', 'start', 'end', 'reason', 'note', 'plan'].forEach(function (id) { $(id).value = ''; }); layout(); syncPick(); }
 
 function msg(box, cls, text) { var d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; box.appendChild(d); }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 // ===== 自分の申請 =====
 function renderHistory() {
@@ -383,8 +411,89 @@ function renderHistory() {
   });
 }
 
-$('tabNew').onclick = function () { $('tabNew').classList.add('on'); $('tabList').classList.remove('on'); show('pageNew', !!me); show('pageList', false); show('sendBar', true); };
-$('tabList').onclick = function () { $('tabList').classList.add('on'); $('tabNew').classList.remove('on'); show('pageNew', false); show('pageList', !!me); show('sendBar', false); };
+function setTab(name) {
+  [['new', 'tabNew', 'pageNew'], ['list', 'tabList', 'pageList'], ['admin', 'tabAdmin', 'pageAdmin']].forEach(function (t) {
+    $(t[1]).classList.toggle('on', t[0] === name); show(t[2], t[0] === name && !!me);
+  });
+  show('sendBar', name === 'new');
+  if (name === 'admin') loadAdmin();
+}
+$('tabNew').onclick = function () { setTab('new'); };
+$('tabList').onclick = function () { setTab('list'); };
+$('tabAdmin').onclick = function () { setTab('admin'); };
+
+// ===== 管理（監理者だけ） =====
+var adminMonth = null, adminData = null;
+function loadAdmin() {
+  $('adminBox').innerHTML = '<div class="center">読み込み中…</div>';
+  api('admin', { month: adminMonth }).then(function (res) {
+    if (!res.ok) { $('adminBox').innerHTML = ''; msg($('adminBox'), 'ng', res.error); return; }
+    adminData = res.admin; adminMonth = res.admin.month; renderAdmin();
+  }).catch(function () { $('adminBox').innerHTML = ''; msg($('adminBox'), 'ng', 'つながりませんでした。開き直してください。'); });
+}
+function when(r) {
+  return r.from.replace(/-/g, '/') + (r.to && r.to !== r.from ? '～' + r.to.slice(5).replace('-', '/') : '') + (r.start ? ' ' + r.start + '～' + r.end : '') +
+    (r.days ? '（' + r.days + '日）' : '') + (r.hours ? '（' + r.hours + '時間）' : '');
+}
+function renderAdmin() {
+  var A = adminData, box = $('adminBox'); box.innerHTML = '';
+  // 1. 承認待ち
+  var c1 = document.createElement('div'); c1.className = 'card';
+  c1.innerHTML = '<div class="adm-h"><h2>承認待ち<span class="cnt">' + A.pending.length + '件</span></h2></div>';
+  if (!A.pending.length) c1.innerHTML += '<div class="sub" style="margin-top:8px">承認待ちの申請はありません</div>';
+  A.pending.forEach(function (r) {
+    var el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = '<div class="what">' + esc(r.name) + '　' + esc(label(r.type, r.kind)) + (r.late ? ' <span class="flag">当日・事後</span>' : '') + '</div>' +
+      '<div class="when">' + esc(when(r)) + '</div>' +
+      (r.reason ? '<div class="sub">事由：' + esc(r.reason) + '</div>' : '') + (r.note ? '<div class="sub">備考：' + esc(r.note) + '</div>' : '') +
+      (r.check ? '<div class="msg warn">' + esc(r.check) + '</div>' : '') + '<div class="sub">' + esc(r.id + '　' + r.at + ' 申請') + '</div>';
+    var ok = document.createElement('button'); ok.className = 'okbtn'; ok.textContent = '承認する';
+    var ng = document.createElement('button'); ng.className = 'ngbtn'; ng.textContent = '差し戻す';
+    ok.onclick = function () { decide(r, true, '', [ok, ng]); };
+    ng.onclick = function () {
+      var why = prompt(r.id + '（' + r.name + '）を差し戻す理由を入れてください');
+      if (why === null) return;
+      if (!why.trim()) return alert('理由を入れてください');
+      decide(r, false, why, [ok, ng]);
+    };
+    el.appendChild(ok); el.appendChild(ng); c1.appendChild(el);
+  });
+  box.appendChild(c1);
+  // 2. 有給の残り
+  var c2 = document.createElement('div'); c2.className = 'card';
+  var rows = A.staff.map(function (s) {
+    var need5 = Number(s.grantDays) >= 10 && s.takenApp < 5;
+    return '<tr><td>' + esc(s.name) + '<div class="sub">' + esc(s.dept || '') + '</div></td>' +
+      '<td class="n"><b>' + s.remain + '</b>日</td><td class="n">' + s.hourlyLeft + '時間</td>' +
+      '<td class="n">' + s.takenApp + '日' + (need5 ? '<div class="flag">年5日まだ</div>' : '') + '<div class="sub">～' + esc(s.periodTo.slice(5).replace('-', '/')) + '</div></td></tr>';
+  }).join('');
+  c2.innerHTML = '<h2>有給の残り</h2><table class="leave"><tr><th>氏名</th><th style="text-align:right">残り</th><th style="text-align:right">時間単位</th><th style="text-align:right">今期の取得</th></tr>' + rows + '</table>' +
+    '<div class="hint">残り＝有給管理表の数字（記入時点）から、そのあとアプリで申請した分を引いた日数です。<br>今期の取得＝付与日から1年のうちアプリで承認された分だけ（管理表で記入した分は入っていません）。年5日の義務は付与10日以上の人が対象です。</div>';
+  box.appendChild(c2);
+  // 3. 月の申請
+  var c3 = document.createElement('div'); c3.className = 'card';
+  var y = +A.month.slice(0, 4), m = +A.month.slice(5);
+  c3.innerHTML = '<div class="adm-h"><h2>' + y + '年' + m + '月の申請</h2><div class="monthnav"><button id="mPrev">‹ 前の月</button><button id="mNext">次の月 ›</button></div></div>';
+  if (!A.monthRows.length) c3.innerHTML += '<div class="sub" style="margin-top:8px">この月の申請はありません</div>';
+  A.monthRows.forEach(function (r) {
+    var cls = { '承認待ち': 'b-wait', '承認済み': 'b-ok', '差し戻し': 'b-ng', '取り消し': 'b-cancel' }[r.status] || 'b-cancel';
+    var el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = '<div class="top"><div><div class="what">' + esc(r.name) + '　' + esc(label(r.type, r.kind)) + '</div><div class="when">' + esc(when(r)) + '</div></div><span class="badge ' + cls + '">' + esc(r.status) + '</span></div>' +
+      '<div class="sub">' + esc(r.id + (r.approver ? '　' + r.approver : '') + (r.ngReason ? '　理由：' + r.ngReason : '')) + '</div>';
+    c3.appendChild(el);
+  });
+  box.appendChild(c3);
+  var shift = function (d) { var dt = new Date(y, m - 1 + d, 1); adminMonth = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2); loadAdmin(); };
+  $('mPrev').onclick = function () { shift(-1); }; $('mNext').onclick = function () { shift(1); };
+}
+function decide(r, ok, why, btns) {
+  btns.forEach(function (b) { b.disabled = true; });
+  api('decide', { id: r.id, ok: ok, reason: why, month: adminMonth }).then(function (res) {
+    if (res.admin) { adminData = res.admin; renderAdmin(); }
+    if (!res.ok) alert(res.error); else alert(r.id + ' を' + (ok ? '承認しました' : '差し戻しました') + '。本人に知らせました。');
+    if (!res.admin) btns.forEach(function (b) { b.disabled = false; });
+  }).catch(function () { btns.forEach(function (b) { b.disabled = false; }); alert('つながりませんでした。もう一度押してください。'); });
+}
 
 
 // ===== ホイール式の日付・時刻えらび =====
@@ -480,7 +589,7 @@ syncPick();
 function demoApi(action, extra) {
   var wait = function (v) { return new Promise(function (r) { setTimeout(function () { r(v); }, 300); }); };
   if (!window._demo) window._demo = {
-    name: '西尾　壮人', dept: '生産設計部', hours: '8:30-17:30', pay: '月給',
+    name: '西尾　壮人', dept: '生産設計部', hours: '8:30-17:30', pay: '月給', canApply: true, isManager: true,
     paid: { remain: 12, asOf: '2026-12-07', hourlyUsed: 3, hourlyLimit: 40, dayHours: 8 },
     holidayWork: [{ id: 'R-0003', date: '2026-11-29' }],
     types: { '有給': ['全日', '午前半日', '午後半日', '時間単位'], '特別休暇': ['結婚', '忌引', 'その他'], '遅刻・欠勤・早退・外出': ['遅刻', '欠勤', '早退', '外出'], '残業・休日出勤': ['残業', '休日出勤'], '振替休日・代休': ['振替休日', '代休'] },
@@ -491,7 +600,7 @@ function demoApi(action, extra) {
     ]
   };
   var D = window._demo;
-  if (action === 'me') return wait({ ok: true, me: D });
+  if (action === 'me') { if (/[?&]role=yakuin/.test(location.search)) D.canApply = false; return wait({ ok: true, me: D }); }
   if (action === 'check') {
     var f = extra.form, e = [], w = [];
     if (!f.from) e.push('日付を入れてください');
@@ -509,6 +618,30 @@ function demoApi(action, extra) {
     return wait({ ok: true, id: id, me: D });
   }
   if (action === 'cancel') { D.history.forEach(function (h) { if (h.id === extra.id) h.status = '取り消し'; }); return wait({ ok: true, me: D }); }
+  if (!window._demoAdmin) window._demoAdmin = {
+    staff: [
+      { name: '荻原　良平', dept: '生産設計部', remain: 29, hourlyLeft: 40, grantDays: 20, periodTo: '2027-02-28', takenApp: 0 },
+      { name: '石井　専', dept: '生産設計部', remain: 5.5, hourlyLeft: 32, grantDays: 20, periodTo: '2027-02-28', takenApp: 6 },
+      { name: '工藤　沙誉佳', dept: 'アウトソーシング部', remain: 20.8, hourlyLeft: 25, grantDays: 18, periodTo: '2027-03-31', takenApp: 2.5 },
+      { name: '伊藤　斎', dept: '生産設計部', remain: 1, hourlyLeft: 40, grantDays: 10, periodTo: '2026-12-31', takenApp: 5 }
+    ],
+    pending: [
+      { id: 'R-0012', name: '手塚　美香友', type: '有給', kind: '全日', from: '2026-12-18', to: '2026-12-18', days: 1, reason: '私用のため', at: '12/10 09:30' },
+      { id: 'R-0013', name: '山本　侑菜', type: '遅刻・欠勤・早退・外出', kind: '遅刻', from: '2026-12-10', to: '2026-12-10', start: '09:00', end: '09:40', hours: 0.67, reason: '電車遅延のため', late: '事後', at: '12/10 09:45' }
+    ],
+    month: '2026-12',
+    monthRows: [
+      { id: 'R-0011', name: '石井　専', type: '残業・休日出勤', kind: '残業', from: '2026-12-08', to: '2026-12-08', start: '17:30', end: '19:00', hours: 1.5, status: '承認済み', approver: '小松　薫' },
+      { id: 'R-0012', name: '手塚　美香友', type: '有給', kind: '全日', from: '2026-12-18', to: '2026-12-18', days: 1, status: '承認待ち' }
+    ]
+  };
+  var A = window._demoAdmin;
+  if (action === 'admin') return wait({ ok: true, admin: Object.assign({}, A, { month: extra.month || A.month, monthRows: (extra.month || A.month) === A.month ? A.monthRows : [] }) });
+  if (action === 'decide') {
+    A.pending = A.pending.filter(function (r) { return r.id !== extra.id; });
+    A.monthRows.forEach(function (r) { if (r.id === extra.id) { r.status = extra.ok ? '承認済み' : '差し戻し'; r.approver = D.name; r.ngReason = extra.reason; } });
+    return wait({ ok: true, admin: A });
+  }
 }
 </script>
 <script>document.addEventListener('gesturestart', function (e) { e.preventDefault(); });</script>
