@@ -265,6 +265,15 @@ function start() {
   }).catch(function (e) { fatal('つながりませんでした。少し待って開き直してください。\n' + e); });
 }
 
+// どこから申請したか（スマホ／PCアプリ／PCブラウザ）。台帳の「端末」に残し、一覧に小さく出す
+function deviceName() {
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua)) return 'スマホ・iPhone';
+  if (/Android/.test(ua)) return 'スマホ・Android';
+  if (/WorksMobile|LINEWORKS|LineWorks|Electron/.test(ua)) return 'PC・アプリ';
+  return 'PC・ブラウザ';
+}
+
 function fatal(t) { $('loading').classList.add('hidden'); $('fatal').textContent = t; $('fatal').classList.remove('hidden'); $('sendBar').classList.add('hidden'); }
 
 // ===== 上の情報 =====
@@ -378,6 +387,7 @@ function openConfirm(f, c) {
   $('go').disabled = false; $('go').textContent = '申請する';
   $('go').onclick = function () {
     $('go').disabled = true; $('go').textContent = '送っています…';
+    f.device = deviceName();
     api('submit', { form: f }).then(function (res) {
       if (!res.ok) { $('go').disabled = false; $('go').textContent = '申請する'; return msg($('confirmMsg'), 'ng', res.error); }
       $('confirm').classList.remove('show');
@@ -405,7 +415,7 @@ function renderHistory() {
     var el = document.createElement('div'); el.className = 'item';
     el.innerHTML = '<div class="top"><div><div class="what">' + esc(label(h.type, h.kind)) + '</div><div class="when">' + esc(d) +
       (h.days ? '（' + h.days + '日）' : '') + (h.hours ? '（' + h.hours + '時間）' : '') + '</div></div><span class="badge ' + cls + '">' + esc(h.status) + '</span></div>' +
-      '<div class="hint">' + esc(h.id + '　' + h.at + ' 申請' + (h.approver ? '　' + h.approver : '')) + '</div>' +
+      '<div class="hint">' + esc(h.id + '　' + h.at + ' 申請' + (h.device ? '（' + h.device + '）' : '') + (h.approver ? '　' + h.approver : '')) + '</div>' +
       (h.reason ? '<div class="msg ng">差し戻しの理由：' + esc(h.reason) + '</div>' : '');
     if (h.status === '承認待ち' || h.status === '承認済み') {
       var b = document.createElement('button'); b.className = 'linkbtn'; b.textContent = '取り消す';
@@ -455,7 +465,7 @@ function renderAdmin() {
     el.innerHTML = '<div class="what">' + esc(r.name) + '　' + esc(label(r.type, r.kind)) + (r.late ? ' <span class="flag">当日・事後</span>' : '') + '</div>' +
       '<div class="when">' + esc(when(r)) + '</div>' +
       (r.reason ? '<div class="sub">事由：' + esc(r.reason) + '</div>' : '') + (r.note ? '<div class="sub">備考：' + esc(r.note) + '</div>' : '') +
-      (r.check ? '<div class="msg warn">' + esc(r.check) + '</div>' : '') + '<div class="sub">' + esc(r.id + '　' + r.at + ' 申請') + '</div>';
+      (r.check ? '<div class="msg warn">' + esc(r.check) + '</div>' : '') + '<div class="sub">' + esc(r.id + '　' + r.at + ' 申請' + (r.device ? '（' + r.device + '）' : '')) + '</div>';
     var ok = document.createElement('button'); ok.className = 'okbtn'; ok.textContent = '承認する';
     var ng = document.createElement('button'); ng.className = 'ngbtn'; ng.textContent = '差し戻す';
     ok.onclick = function () { decide(r, true, '', [ok, ng]); };
@@ -623,7 +633,7 @@ function demoApi(action, extra) {
   }
   if (action === 'submit') {
     var id = 'R-00' + (10 + D.history.length);
-    D.history.unshift({ id: id, at: '今', type: extra.form.type, kind: extra.form.kind, from: extra.form.from, to: extra.form.to || extra.form.from, start: extra.form.start, end: extra.form.end, status: '承認待ち' });
+    D.history.unshift({ id: id, at: '今', type: extra.form.type, kind: extra.form.kind, from: extra.form.from, to: extra.form.to || extra.form.from, start: extra.form.start, end: extra.form.end, status: '承認待ち', device: extra.form.device });
     return wait({ ok: true, id: id, me: D });
   }
   if (action === 'cancel') { D.history.forEach(function (h) { if (h.id === extra.id) h.status = '取り消し'; }); return wait({ ok: true, me: D }); }
