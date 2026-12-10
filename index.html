@@ -13,6 +13,7 @@
   #scroller { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:none; touch-action:pan-y; }
   body { margin:0; font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif; color:var(--ink); background:var(--bg); font-size:16px; line-height:1.5; }
   header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 16px 10px; position:sticky; top:0; z-index:5; }
+  @media (min-width:700px) { header { padding-left:calc((100% - 560px) / 2 + 14px); padding-right:calc((100% - 560px) / 2 + 14px); } }
   .logo { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
   .logo img { height:26px; width:auto; display:block; }
   .logo span { font-size:13px; color:var(--brand); font-weight:600; letter-spacing:.05em; }
@@ -105,6 +106,12 @@
   @keyframes band { 0% { background:#c9daf2; } 100% { background:var(--brand-weak); } }
   .wcol .pad { scroll-snap-align:none; }
   .hidden { display:none !important; }
+  /* PC（広い画面）：ドラムは真ん中に小さく出す。マウスのホイールで回す・クリックで選ぶ */
+  @media (min-width:700px) {
+    .wheelbox { align-items:center; justify-content:center; }
+    .wheelsheet { max-width:460px; border-radius:16px; padding-bottom:12px; }
+    .wcol { cursor:pointer; }
+  }
 </style>
 </head>
 <body>
@@ -230,6 +237,8 @@ window.addEventListener('load', function () {
   if (typeof woff === 'undefined') return fatal('画面の部品が読み込めませんでした。電波のよい所で開き直してください。');
   woff.init({ woffId: WOFF_ID })
     .then(function () {
+      // PC（ブラウザで開いたとき）はLINE WORKSのログインがまだのことがある → ログインしてから戻ってくる
+      if (!woff.isInClient() && !woff.isLoggedIn()) { woff.login({ redirectUri: location.href }); return; }
       token = woff.getAccessToken();
       if (!token) return fatal('LINE WORKS のアプリの中から開いてください。');
       start();
