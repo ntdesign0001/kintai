@@ -8,8 +8,9 @@
 <style>
   :root { --ink:#1f2933; --sub:#5f6b7a; --line:#d9dee5; --bg:#f4f7fc; --card:#fff; --brand:#01449b; --brand-weak:#e7eef8; --warn:#9a6700; --warn-bg:#fff6d6; --ng:#b42318; --ng-bg:#fdecea; }
   * { box-sizing:border-box; }
-  html, body { overscroll-behavior:none; overflow-x:hidden; max-width:100%; -webkit-text-size-adjust:100%; }
-  body { touch-action:pan-y; }
+  /* 画面全体を固定し、中身だけを縦にスクロールさせる（iPhoneで画面ごと揺れる・横に動くのを防ぐ） */
+  html, body { position:fixed; inset:0; overflow:hidden; overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+  #scroller { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:none; touch-action:pan-y; }
   body { margin:0; font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif; color:var(--ink); background:var(--bg); font-size:16px; line-height:1.5; }
   header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 16px 10px; position:sticky; top:0; z-index:5; }
   .logo { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
@@ -95,6 +96,7 @@
 </style>
 </head>
 <body>
+<div id="scroller">
 <header>
   <div class="logo"><img src="logo.png" alt="nt-design"><span>勤怠・休暇申請</span></div>
   <div class="who"><b id="name">読み込み中…</b><span id="dept"></span></div>
@@ -145,6 +147,7 @@
     <div class="card" id="history"></div>
   </section>
 </main>
+</div>
 
 <div class="send" id="sendBar"><button id="sendBtn" disabled>内容を確認する</button></div>
 
@@ -346,7 +349,7 @@ function openConfirm(f, c) {
       $('confirm').classList.remove('show');
       me = res.me; renderMe(); resetForm();
       msg($('checkBox'), 'ok', '申請しました（' + res.id + '）。監理者に通知しました。\n結果はLINE WORKSのトークに届きます。');
-      window.scrollTo(0, 0);
+      document.getElementById('scroller').scrollTop = 0;
     }).catch(function () { $('go').disabled = false; $('go').textContent = '申請する'; msg($('confirmMsg'), 'ng', 'つながりませんでした。「自分の申請」で届いているか確かめてから、もう一度押してください。'); });
   };
 }
@@ -513,5 +516,6 @@ function demoApi(action, extra) {
   if (action === 'cancel') { D.history.forEach(function (h) { if (h.id === extra.id) h.status = '取り消し'; }); return wait({ ok: true, me: D }); }
 }
 </script>
+<script>document.addEventListener('gesturestart', function (e) { e.preventDefault(); });</script>
 </body>
 </html>
