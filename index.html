@@ -2,12 +2,14 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>勤怠・休暇申請</title>
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <style>
   :root { --ink:#1f2933; --sub:#5f6b7a; --line:#d9dee5; --bg:#f4f7fc; --card:#fff; --brand:#01449b; --brand-weak:#e7eef8; --warn:#9a6700; --warn-bg:#fff6d6; --ng:#b42318; --ng-bg:#fdecea; }
   * { box-sizing:border-box; }
+  html, body { overscroll-behavior:none; overflow-x:hidden; max-width:100%; -webkit-text-size-adjust:100%; }
+  body { touch-action:pan-y; }
   body { margin:0; font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif; color:var(--ink); background:var(--bg); font-size:16px; line-height:1.5; }
   header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 16px 10px; position:sticky; top:0; z-index:5; }
   .logo { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
@@ -222,6 +224,7 @@ function start() {
     me = res.me; $('loading').classList.add('hidden'); $('pageNew').classList.remove('hidden');
     if (DEMO) $('demoNote').classList.remove('hidden');
     renderMe(); renderTypes();
+    if (/[?&]tab=list/.test(location.search)) $('tabList').onclick();   // Botの「自分の申請を見る」から来たとき
   }).catch(function (e) { fatal('つながりませんでした。少し待って開き直してください。\n' + e); });
 }
 
@@ -495,8 +498,7 @@ function demoApi(action, extra) {
     var f = extra.form, e = [], w = [];
     if (!f.from) e.push('日付を入れてください');
     if (f.start !== undefined && (!f.start || !f.end)) e.push('時刻を入れてください');
-    if (!f.reason && f.type !== '有給' && f.type !== '振替休日・代休') e.push('事由・内容を入れてください');
-    if (f.type === '有給' && !f.reason) w.push('事由が空欄です（有給は空欄でも申請できます）');
+    if (!String(f.reason || '').trim() && f.type !== '振替休日・代休') e.push('事由を入れてください（私用の場合は「私用のため」）');
     var today = new Date().toISOString().slice(0, 10);
     if (f.from && f.from <= today && f.type !== '残業・休日出勤') w.push('当日・過去の日付なので「当日の休み（事後申請）」として送ります');
     var h = f.start && f.end ? (parseInt(f.end) * 60 + +f.end.slice(3) - parseInt(f.start) * 60 - +f.start.slice(3)) / 60 : 0;
